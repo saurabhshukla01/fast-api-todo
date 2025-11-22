@@ -7,15 +7,14 @@ import uuid
 from datetime import datetime
 from passlib.hash import scrypt
 
-
 class UserService:
 
     def get_db(self) -> Session:
         return SessionLocal()
 
+    # Create user
     def create_user(self, data: UserCreate):
         db = self.get_db()
-
         exists = db.query(User).filter(User.email == data.email).first()
         if exists:
             raise HTTPException(status_code=400, detail="Email already exists")
@@ -28,29 +27,28 @@ class UserService:
             created_at=datetime.now(),
             updated_at=datetime.now()
         )
-
         db.add(new_user)
         db.commit()
         db.refresh(new_user)
         return new_user
 
+    # List all users
     def get_users(self):
         db = self.get_db()
         return db.query(User).all()
 
-    def get_user(self, user_id: int):
+    # Show user by UUID
+    def get_user(self, user_uuid: str):
         db = self.get_db()
-        user = db.query(User).filter(User.id == user_id).first()
-
+        user = db.query(User).filter(User.uuid == user_uuid).first()
         if not user:
             raise HTTPException(status_code=404, detail="User not found")
-
         return user
 
-    def update_user(self, user_id: int, data: UserUpdate):
+    # Update user by UUID
+    def update_user(self, user_uuid: str, data: UserUpdate):
         db = self.get_db()
-        user = db.query(User).filter(User.id == user_id).first()
-
+        user = db.query(User).filter(User.uuid == user_uuid).first()
         if not user:
             raise HTTPException(status_code=404, detail="User not found")
 
@@ -62,14 +60,13 @@ class UserService:
         db.refresh(user)
         return user
 
-    def delete_user(self, user_id: int):
+    # Delete user by UUID
+    def delete_user(self, user_uuid: str):
         db = self.get_db()
-        user = db.query(User).filter(User.id == user_id).first()
-
+        user = db.query(User).filter(User.uuid == user_uuid).first()
         if not user:
             raise HTTPException(status_code=404, detail="User not found")
 
         db.delete(user)
         db.commit()
-
         return {"message": "User deleted successfully"}
