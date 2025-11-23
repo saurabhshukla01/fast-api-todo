@@ -1,4 +1,4 @@
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 from fastapi import HTTPException
 from datetime import datetime
 import uuid
@@ -14,12 +14,12 @@ class TodoService:
     def get_db(self) -> Session:
         return SessionLocal()
 
-    # ----------------------------
-    # Create Todo
-    # ----------------------------
+    # -----------------------------------------
+    # CREATE TODO
+    # -----------------------------------------
     def create_todo(self, data: TodoCreate):
         db = self.get_db()
-        # Check user exists
+
         user = db.query(User).filter(User.id == data.user_id).first()
         if not user:
             raise HTTPException(status_code=404, detail="User not found")
@@ -35,40 +35,70 @@ class TodoService:
             created_at=datetime.now(),
             updated_at=datetime.now()
         )
+
         db.add(todo)
         db.commit()
         db.refresh(todo)
         return todo
 
-    # ----------------------------
-    # Get all todos
-    # ----------------------------
+    # -----------------------------------------
+    # GET ALL TODOS (WITH USER RELATION)
+    # -----------------------------------------
     def get_todos(self):
         db = self.get_db()
-        return db.query(ToDo).all()
 
-    # ----------------------------
-    # Get todos by user
-    # ----------------------------
-    def get_todos_by_user(self, user_id: int):
+        return (
+            db.query(ToDo)
+            .options(joinedload(ToDo.user))   # Load user details
+            .order_by(ToDo.created_at.desc())
+            .all()
+        )
+
+    # -----------------------------------------
+    # GET TODOS BY USER UUID
+    # -----------------------------------------
+    def get_todos_by_user_uuid(self, user_uuid: str):
         db = self.get_db()
-        return db.query(ToDo).filter(ToDo.user_id == user_id).all()
 
-    # ----------------------------
-    # Get single todo by UUID
-    # ----------------------------
+        # validate user UUID
+        user = db.query(User).filter(User.uuid == user_uuid).first()
+        if not user:
+            raise HTTPException(status_code=404, detail="User not found")
+
+        todos = (
+            db.query(ToDo)
+            .options(joinedload(ToDo.user))   # load user in each todo
+            .filter(ToDo.user_id == user.id)
+            .order_by(ToDo.created_at.desc())
+            .all()
+        )
+
+        return todos
+
+    # -----------------------------------------
+    # GET SINGLE TODO BY UUID
+    # -----------------------------------------
     def get_todo(self, todo_uuid: str):
         db = self.get_db()
-        todo = db.query(ToDo).filter(ToDo.uuid == todo_uuid).first()
+
+        todo = (
+            db.query(ToDo)
+            .options(joinedload(ToDo.user))  # include user object
+            .filter(ToDo.uuid == todo_uuid)
+            .first()
+        )
+
         if not todo:
             raise HTTPException(status_code=404, detail="Todo not found")
+
         return todo
 
-    # ----------------------------
-    # Update todo by UUID
-    # ----------------------------
+    # -----------------------------------------
+    # UPDATE TODO
+    # -----------------------------------------
     def update_todo(self, todo_uuid: str, data: TodoUpdate):
         db = self.get_db()
+
         todo = db.query(ToDo).filter(ToDo.uuid == todo_uuid).first()
         if not todo:
             raise HTTPException(status_code=404, detail="Todo not found")
@@ -84,38 +114,17 @@ class TodoService:
         db.refresh(todo)
         return todo
 
-    # ----------------------------
-    # Delete todo by UUID
-    # ----------------------------
+    # -----------------------------------------
+    # DELETE TODO
+    # -----------------------------------------
     def delete_todo(self, todo_uuid: str):
         db = self.get_db()
+
         todo = db.query(ToDo).filter(ToDo.uuid == todo_uuid).first()
         if not todo:
             raise HTTPException(status_code=404, detail="Todo not found")
 
         db.delete(todo)
         db.commit()
+
         return {"message": "Todo deleted successfully"}
-
-    # --------------------------------------
-    # Get todos list based on User UUID
-    # --------------------------------------
-    def get_todos_by_user(self, user_uuid: str):
-        db = self.get_db()
-
-        # 1) Find user by UUID
-        user = db.query(User).filter(User.uuid == user_uuid).first()
-        if not user:
-            raise HTTPException(status_code=404, detail="User not found")
-
-        # 2) Fetch todos using user.id
-        todos = (
-            db.query(ToDo)
-            .filter(ToDo.user_id == user.id)
-            .order_by(ToDo.created_at.desc())
-            .all()
-        )
-
-        return todos
-
-
