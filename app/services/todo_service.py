@@ -128,3 +128,26 @@ class TodoService:
         db.commit()
 
         return {"message": "Todo deleted successfully"}
+
+
+    # -----------------------------------------
+    # Get TODO by UserUUid
+    # -----------------------------------------
+    def get_todos_by_user(self, user_uuid: str):
+        db = self.get_db()
+
+        # 1) Find user by UUID
+        user = db.query(User).filter(User.uuid == user_uuid).first()
+        if not user:
+            raise HTTPException(status_code=404, detail="User not found")
+
+        # 2) Fetch all todos for this user
+        todos = (
+            db.query(ToDo)
+            .filter(ToDo.user_id == user.id)
+            .order_by(ToDo.created_at.desc())
+            .all()
+        )
+
+        return todos
+
